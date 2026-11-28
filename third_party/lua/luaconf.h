@@ -794,7 +794,13 @@
 ** without modifying the main part of the file.
 */
 
-
+/*
+** OP2Lua: a fixed string-hash seed. Lua's own seed (lstate.c) mixes the
+** clock with addresses, so the order `pairs` gives string keys changed
+** from one run (and one machine) to the next; every machine in a network
+** game runs the mission's script itself, so their games could differ.
+*/
+#define luai_makeseed(L)	((unsigned int)0x4F50324C)
 
 
 
