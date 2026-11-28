@@ -94,14 +94,14 @@ OP2Lua/
   op2lua-editor-rust/         - OP2LuaEditor rewritten in Rust (egui) for Windows, Linux and macOS; GPL-3.0
   cmake/                      - the clang-cl 32-bit toolchain file
   docs/                       - API.md, FILE-FORMAT.md, ARCHITECTURE.md, LOGGING.md, CHANGELOG.md
-  third_party/                - Tethys (vendored), Lua 5.4.7, sol2 3.5.0  (see third_party/README.md)
+  third_party/                - Tethys (vendored), Lua 5.4.9, sol2 3.5.0  (see third_party/README.md)
 ```
 
 ---
 
 ## Building
 
-All build dependencies are **vendored** under `third_party/` (Tethys, Lua 5.4.7, sol2). You only
+All build dependencies are **vendored** under `third_party/` (Tethys, Lua 5.4.9, sol2). You only
 need a **32-bit MSVC toolchain** (OP2 is 32-bit). Ninja recommended.
 
 ```
@@ -166,7 +166,7 @@ The Rust editor in `op2lua-editor-rust/` is GPL-3.0-or-later (its own `LICENSE`)
 library it reads the game's files with is GPL-3.0.
 
 Vendored libraries under `third_party/` keep their own licenses: **Tethys** (BSD 3-Clause,
-`third_party/Tethys/LICENSE`), **Lua 5.4.7** (MIT, notice at the end of `third_party/lua/lua.h`)
+`third_party/Tethys/LICENSE`), **Lua 5.4.9** (MIT, notice at the end of `third_party/lua/lua.h`)
 and **sol2** (MIT, `third_party/sol2/LICENSE.txt`).
 
 *Outpost 2: Divided Destiny* © 1997 Dynamix / Sierra On-Line (rights now held by Activision).
