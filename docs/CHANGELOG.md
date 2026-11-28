@@ -3,6 +3,24 @@
 All notable changes to OP2Lua (the engine: `OP2LuaCore.dll`, the mission stub, the editor and tools).
 For the author-facing SDK, see the OP2LuaSDK changelog.
 
+## [0.8.21] - 2026-11-28
+
+### Changed
+
+- The embedded Lua is 5.4.9 (was 5.4.7), with the fixes lua.org lists for 5.4.7 and 5.4.8 (PR #7, by bufke).
+- OP2LuaEditor (both editors) is 0.8.21 to match the runtime; no change but the version.
+
+### Fixed
+
+- `player:satellite_count(type)` reads 1 for a launched starship module or cargo (`IonDriveModule` ...
+  `ChildrenModule`) and 0 otherwise; it read 0 for all of them, even after `set_launched` (PR #5, by bufke).
+- `pairs` gives string keys the same order on every run and every machine: Lua's string-hash seed is fixed. A
+  mission that made units, drew `game.rand` or gave orders in a `pairs` loop over string keys played a different
+  game on each machine of a network game (PR #6, by bufke).
+- API.md: `create_beacon_raw`'s variant 3 is ignored by the game, which stores only 0-2.
+
+Saves made with 0.8.20 load and carry on.
+
 ## [0.8.20] - 2026-11-27
 
 ### Added

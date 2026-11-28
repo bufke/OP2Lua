@@ -2528,7 +2528,7 @@ dependencies = [
 
 [[package]]
 name = "op2luaeditor"
-version = "0.8.20"
+version = "0.8.21"
 dependencies = [
  "ab_glyph",
  "eframe",
