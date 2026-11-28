@@ -16,7 +16,7 @@ project(OP2Lua VERSION 0.8.20 LANGUAGES CXX C)
 #   cmake -B build -G Ninja
 #   cmake --build build
 #
-# Vendored under third_party/: Tethys (header-only API), Lua 5.4.7, sol2. That's the whole list.
+# Vendored under third_party/: Tethys (header-only API), Lua 5.4.9, sol2. That's the whole list.
 # ---------------------------------------------------------------------------
 
 set(CMAKE_CXX_STANDARD 17)

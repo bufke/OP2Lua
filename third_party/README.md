@@ -6,7 +6,7 @@ runtime DLLs to supply.
 | Folder | What | How it got here |
 |---|---|---|
 | `Tethys/` | Reverse-engineered Outpost 2 API (header-only) | Vendored (TethysAPI). Include path is `third_party/`, so headers resolve as `Tethys/...`. |
-| `lua/` | **Lua 5.4.7** sources | Downloaded from lua.org and extracted. Includes a `lua.hpp` C++ wrapper for sol2. |
+| `lua/` | **Lua 5.4.9** sources | Downloaded from lua.org and extracted. Includes a `lua.hpp` C++ wrapper for sol2. |
 | `sol2/` | **sol2** C++↔Lua bindings (header-only) | Cloned from GitHub, trimmed to `include/` + license. Provides `<sol/sol.hpp>`. |
 
 That's the whole dependency list - the two-DLL design hooks nothing, so there's no LLVM, CLIF,
@@ -16,8 +16,8 @@ CPython, Patcher, capstone, or op2ext to build or ship.
 
 **Lua** - CMake compiles every `*.c` in `lua/` except the standalone `lua.c` / `luac.c` mains:
 ```
-curl -L -O https://www.lua.org/ftp/lua-5.4.7.tar.gz
-tar xf lua-5.4.7.tar.gz
+curl -L -O https://www.lua.org/ftp/lua-5.4.9.tar.gz
+tar xf lua-5.4.9.tar.gz
 # copy lua-5.4.x/src/*.{c,h} into third_party/lua/   (keep lua.hpp)
 ```
 Then put back the `luai_makeseed` define in `luaconf.h`'s "Local configuration" section: a fixed
