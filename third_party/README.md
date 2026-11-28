@@ -20,6 +20,9 @@ curl -L -O https://www.lua.org/ftp/lua-5.4.7.tar.gz
 tar xf lua-5.4.7.tar.gz
 # copy lua-5.4.x/src/*.{c,h} into third_party/lua/   (keep lua.hpp)
 ```
+Then put back the `luai_makeseed` define in `luaconf.h`'s "Local configuration" section: a fixed
+string-hash seed, so `pairs` gives string keys the same order on every run and every machine (a
+network game's machines each run the script).
 
 **sol2** - header-only; the build expects `third_party/sol2/include/sol/sol.hpp`:
 ```
