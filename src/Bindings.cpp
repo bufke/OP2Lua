@@ -2645,10 +2645,18 @@ void RegisterBindings(sol::state& lua) {
           case 2:  return "Hard";
           default: return "Unknown";
         } }),
-      // player:satellite_count("EDWARDSatellite" / "RareMetalsCargo" / ...) - how many of a satellite or
-      // launched Spaceport cargo rocket the player has. Drives Starship-colony evacuation victories.
+      // player:satellite_count(type) - "EDWARDSatellite", "SolarSatellite" or "RLV": how many the player has (0-15,
+      // the game's _Player::GetSatelliteCount 0x4908E0). A starship module or cargo (IonDriveModule ...
+      // ChildrenModule): 1 when launched, else 0. GetSatelliteCount answers 0 for those, so their bit (the one
+      // set_launched writes; the game's own test is 0x490860) is read here. Any other type is 0.
       "satellite_count", [](const LuaPlayer& p, const std::string& type) {
-        return _Player(p.num).GetSatelliteCount(MapIdFromName(type)); },
+        const int t = static_cast<int>(MapIdFromName(type));
+        const int first = static_cast<int>(MapID::IonDriveModule), last = static_cast<int>(MapID::ChildrenModule);
+        if (t >= first && t <= last) {
+          const auto* i = _Player(p.num).GetImpl();
+          return i ? int((reinterpret_cast<const uint32_t&>(i->satellites_) >> (13 + t - first)) & 1u) : 0;
+        }
+        return _Player(p.num).GetSatelliteCount(static_cast<MapID>(t)); },
       // player.rlv_count - the RLVs the player has (the game's _Player::GetRLVCount).
       "rlv_count", sol::property([](const LuaPlayer& p) { return GuardedRLVCount(p.num); }),
       // player:capture_rlv(from) - the player takes an RLV from `from` (a Player or 1-7) when it has one (the game's
@@ -2668,7 +2676,8 @@ void RegisterBindings(sol::state& lua) {
         [](LuaPlayer& p, int n) { if (auto* i = _Player(p.num).GetImpl()) i->satellites_.numSolarSatellites = static_cast<uint32_t>(std::clamp(n, 0, 15)); }),
       // player:set_launched(type, on): marks a starship module or cargo (IonDriveModule ... ChildrenModule, the
       // Skydock among them) launched or not, for a mission that starts with the starship in orbit. Each is one bit,
-      // 13 + (type - IonDriveModule), of the word the EDWARD and Solar counts share; satellite_count reads it back.
+      // 13 + (type - IonDriveModule), of the word the EDWARD and Solar counts share; satellite_count reads it back
+      // as 1 or 0.
       "set_launched", [](LuaPlayer& p, const std::string& type, bool on) {
         const int t = static_cast<int>(MapIdFromName(type));
         const int first = static_cast<int>(MapID::IonDriveModule), last = static_cast<int>(MapID::ChildrenModule);
