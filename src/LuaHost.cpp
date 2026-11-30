@@ -91,9 +91,7 @@ std::string FunctionWhereOf(lua_State* L, int index);
 // the Mission log then names it (`kind`, e.g. "every() function", and where it was defined).
 int RunScheduled(lua_State* L) {
   lua_settop(L, 2);   // fn: anything callable; lua_pcall reports what isn't, as pcall did
-  const std::string kind = lua_isstring(L, 2) ? lua_tostring(L, 2) : "scheduled function";
-  const std::string defined = FunctionWhereOf(L, 1);
-  lua_settop(L, 1);
+  lua_pushvalue(L, 1);   // fn and kind stay at 1 and 2 for the log, which only a dropped call needs
   const long long pumpUsed = gUsed;
   ResetBudget(L);
   const int status = lua_pcall(L, 0, 1, 0);
@@ -101,8 +99,9 @@ int RunScheduled(lua_State* L) {
   ResetBudget(L);
   gUsed = pumpUsed;
   if (dropped) {
+    const char* kind = lua_isstring(L, 2) ? lua_tostring(L, 2) : "scheduled function";
     const char* why = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ran out of instructions";
-    LOG_MISSION(ERROR) << kind << " defined at " << defined << " dropped: " << why;
+    LOG_MISSION(ERROR) << kind << " defined at " << FunctionWhereOf(L, 1) << " dropped: " << why;
   }
   lua_pushboolean(L, status == LUA_OK);
   lua_insert(L, -2);
