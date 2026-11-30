@@ -70,8 +70,30 @@ void ClearLoadNotice() {
   gLoadNoticeRepeat = -1;
 }
 
+// While the Lua state is at its memory limit (LuaHost::kMemoryLimit) every callback, the scheduler's included, can fail
+// with "not enough memory" on every tick. Such errors are logged once, then at most once per kMemoryErrorTicks with
+// how many were left out since.
+constexpr int kMemoryErrorTicks = 1000;
+int gMemoryErrorTick = -1;   // the tick the last out-of-memory error was logged, or -1
+int gMemoryErrorsLeftOut = 0;
+
 void LogCbError(const char* cb, const std::string& what) {
   // A script error is a mission event - send it to the mission log, not the framework Main log.
+  if (what.find("not enough memory") != std::string::npos) {
+    const int tick = Game::Tick();
+    if ((gMemoryErrorTick >= 0) && (tick >= gMemoryErrorTick) && (tick - gMemoryErrorTick < kMemoryErrorTicks)) {
+      ++gMemoryErrorsLeftOut;
+      return;
+    }
+    LOG_MISSION(ERROR) << "Unhandled Lua error in mission " << cb << "(): " << what;
+    if (gMemoryErrorsLeftOut > 0) {
+      LOG_MISSION(ERROR) << "(" << gMemoryErrorsLeftOut << " more out-of-memory errors since tick " << gMemoryErrorTick
+                         << " not logged)";
+    }
+    gMemoryErrorTick = tick;
+    gMemoryErrorsLeftOut = 0;
+    return;
+  }
   LOG_MISSION(ERROR) << "Unhandled Lua error in mission " << cb << "(): " << what;
 }
 
@@ -614,6 +636,8 @@ std::string GameFileVersion() {
 
 void Reset() {
   g = MissionState();
+  gMemoryErrorTick = -1;
+  gMemoryErrorsLeftOut = 0;
   Placement::Reset();
   OP2Lua::ResetUnitOrders();
   OP2Lua::StopMissionWav();

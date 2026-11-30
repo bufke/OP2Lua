@@ -7,6 +7,7 @@
 
 #include "LuaHost.h"
 
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -120,6 +121,34 @@ std::string FunctionWhereOf(lua_State* L, int index) {
   return Where(ar);
 }
 
+// The state's allocator (lua_Alloc): Lua's default (realloc and free) with a count of the bytes held, refusing to grow
+// past LuaHost::kMemoryLimit. `osize` is a block's size only when `ptr` isn't NULL (a new block's is its type).
+// Lua assumes a block that shrinks or is freed never fails, so only growth is refused.
+void* LimitedAlloc(void* ud, void* ptr, size_t osize, size_t nsize) {
+  auto* m = static_cast<LuaHost::Memory*>(ud);
+  const size_t old = (ptr != nullptr) ? osize : 0;
+  if (nsize == 0) {
+    std::free(ptr);
+    m->used -= old;
+    return nullptr;
+  }
+  if ((nsize > old) && (nsize - old > LuaHost::kMemoryLimit - m->used)) {
+    if (!m->warned) {
+      m->warned = true;
+      LOG_MISSION(ERROR) << "the mission's Lua state reached its memory limit (" << (LuaHost::kMemoryLimit >> 20)
+                         << " MB): an allocation of " << nsize << " bytes was refused (Lua collects its garbage and "
+                         << "tries again, else the call fails with \"not enough memory\"); logged once";
+    }
+    return nullptr;
+  }
+  void* p = std::realloc(ptr, nsize);
+  if (p != nullptr) m->used = m->used - old + nsize;
+  return p;
+}
+
+// A fresh state with LimitedAlloc counting into a fresh `memory`, which must outlive it.
+sol::state MakeState(LuaHost::Memory& memory) { return sol::state(sol::default_at_panic, &LimitedAlloc, &memory); }
+
 }  // namespace
 
 Budget::Call::Call() {
@@ -134,7 +163,9 @@ void LuaHost::Init() {
   // Recreate a fresh state on each call so every mission gets a clean global environment
   // (no leftover globals/callbacks from a previously played mission). Callers must release any
   // outstanding sol references (Mission::Reset) before calling this.
-  lua_ = sol::state();
+  auto memory = std::make_unique<Memory>();
+  lua_ = MakeState(*memory);   // the previous state is closed here, its frees counted in the previous memory_
+  memory_ = std::move(memory);
 
   // The standard libraries a mission may use: no io, os or package. math.random draws from a seed each machine
   // picks for itself, and dofile / loadfile / load run code from outside the mission's own files, so they go too;
@@ -289,7 +320,9 @@ end
 void LuaHost::Shutdown() {
   if (!initialized_) return;
   Mission::Reset();     // release mission callback refs while the state is still alive
-  lua_ = sol::state();  // destroy and replace with a fresh empty state
+  auto memory = std::make_unique<Memory>();
+  lua_ = MakeState(*memory);  // destroy and replace with a fresh empty state
+  memory_ = std::move(memory);
   initialized_ = false;
   LOG(INFO) << "Lua host shut down";
 }
