@@ -86,23 +86,62 @@ void CountHook(lua_State* L, lua_Debug* ar) {
 
 std::string FunctionWhereOf(lua_State* L, int index);
 
+constexpr char kWhenCondition[] = "when() condition";
+char kFailedConditions;   // registry key: a weak-keyed table of the when() conditions whose error was logged
+
+// Whether this is the first error of the when() condition at `index`: true once per condition. A function, table or
+// userdata is the key itself; any other value (nil, a number, a string: nothing that can be a weak key) is keyed by
+// its type's name, so e.g. every when(nil, ...) is logged once together. The table is the registry's, not the
+// script's: saved games don't hold it, so a loaded game logs a failing condition once again.
+bool FirstFailure(lua_State* L, int index) {
+  const int t = lua_type(L, index);
+  const bool byValue = (t == LUA_TFUNCTION) || (t == LUA_TTABLE) || (t == LUA_TUSERDATA);
+  if (lua_rawgetp(L, LUA_REGISTRYINDEX, &kFailedConditions) != LUA_TTABLE) {
+    lua_pop(L, 1);
+    lua_newtable(L);
+    lua_createtable(L, 0, 1);
+    lua_pushliteral(L, "k");
+    lua_setfield(L, -2, "__mode");
+    lua_setmetatable(L, -2);
+    lua_pushvalue(L, -1);
+    lua_rawsetp(L, LUA_REGISTRYINDEX, &kFailedConditions);
+  }
+  const auto pushKey = [&] { if (byValue) lua_pushvalue(L, index); else lua_pushstring(L, lua_typename(L, t)); };
+  pushKey();
+  const bool first = lua_rawget(L, -2) == LUA_TNIL;
+  lua_pop(L, 1);
+  if (first) {
+    pushKey();
+    lua_pushboolean(L, 1);
+    lua_rawset(L, -3);
+  }
+  lua_pop(L, 1);
+  return first;
+}
+
 // __op2lua_run(fn, kind) -> ok, result or error, dropped: the scheduler runs each after/every/when function through
 // this, so each gets a budget of its own (the pump's own instructions keep theirs). `dropped` is true when it ran out;
-// the Mission log then names it (`kind`, e.g. "every() function", and where it was defined).
+// the Mission log then names it (`kind`, e.g. "every() function", and where it was defined). A when() condition that
+// raises an error is kept, as before, and its first error is logged (the pump reports the other kinds' errors itself).
 int RunScheduled(lua_State* L) {
   lua_settop(L, 2);   // fn: anything callable; lua_pcall reports what isn't, as pcall did
-  const std::string kind = lua_isstring(L, 2) ? lua_tostring(L, 2) : "scheduled function";
-  const std::string defined = FunctionWhereOf(L, 1);
-  lua_settop(L, 1);
+  lua_pushvalue(L, 1);   // fn and kind stay at 1 and 2 for the log, which only a dropped or failed call needs
   const long long pumpUsed = gUsed;
   ResetBudget(L);
   const int status = lua_pcall(L, 0, 1, 0);
   const bool dropped = gExhausted;
   ResetBudget(L);
   gUsed = pumpUsed;
-  if (dropped) {
-    const char* why = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ran out of instructions";
-    LOG_MISSION(ERROR) << kind << " defined at " << defined << " dropped: " << why;
+  if (status != LUA_OK) {
+    const char* kind = lua_isstring(L, 2) ? lua_tostring(L, 2) : "scheduled function";
+    if (dropped) {
+      const char* why = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ran out of instructions";
+      LOG_MISSION(ERROR) << kind << " defined at " << FunctionWhereOf(L, 1) << " dropped: " << why;
+    } else if ((std::string_view(kind) == kWhenCondition) && FirstFailure(L, 1)) {
+      const char* why = lua_isstring(L, -1) ? lua_tostring(L, -1) : luaL_typename(L, -1);
+      LOG_MISSION(ERROR) << kind << " defined at " << FunctionWhereOf(L, 1)
+                         << " failed (kept; later errors aren't logged): " << why;
+    }
   }
   lua_pushboolean(L, status == LUA_OK);
   lua_insert(L, -2);
