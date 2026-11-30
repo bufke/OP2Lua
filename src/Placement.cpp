@@ -215,11 +215,38 @@ Region RegionFromTable(const sol::table& r) {
 // per-mission stub DLL's DescBlock, baked from the .opm by the converter. placement.lua may still
 // carry those fields for the converter's use; at runtime we only build the level from them.
 
+// A placement.lua value as a warning shows it, without running a metamethod: a number as Lua writes it, a string
+// quoted, anything else by its type.
+std::string Shown(const sol::object& o) {
+  lua_State* L = o.lua_state();
+  o.push(L);
+  std::string s;
+  if (lua_type(L, -1) == LUA_TNUMBER) {
+    lua_pushvalue(L, -1);
+    s = lua_tostring(L, -1);
+    lua_pop(L, 1);
+  } else if (lua_type(L, -1) == LUA_TSTRING) {
+    s = std::string("'") + lua_tostring(L, -1) + "'";
+  } else {
+    s = luaL_typename(L, -1);
+  }
+  lua_pop(L, 1);
+  return s;
+}
+
+// The players placement.lua may name (1-based), for its warnings: the game's player table is indexed unchecked.
+std::string PlayerRange() { return "1-" + std::to_string(Tethys::MaxPlayers); }
+
 void ApplyPlayers(sol::state& L, sol::table& luaPlayers) {
   sol::optional<sol::table> players = gPlacement["players"];
   if (!players) return;
   for (auto& kv : *players) {
     const int luaId = kv.first.as<int>();   // 1-based in the Lua API
+    if (!ValidPlayerNum(luaId - 1)) {
+      LOG(WARNING) << "placement: players[" << Shown(kv.first) << "] isn't a player (" << PlayerRange()
+                   << "); skipped";
+      continue;
+    }
     sol::table pd = kv.second.as<sol::table>();
     _Player p(luaId - 1);                    // OP2 players are 0-based
 
@@ -252,7 +279,12 @@ void ApplyPlayers(sol::state& L, sol::table& luaPlayers) {
     if (centerView) p.CenterViewOn(LocFromTable(*centerView));
 
     sol::optional<sol::table> allies = pd["allies"];
-    if (allies) for (auto& a : *allies) p.MutuallyAllyWith(a.second.as<int>() - 1);
+    if (allies) for (auto& a : *allies) {
+      const int ally = a.second.as<int>();
+      if (ValidPlayerNum(ally - 1)) p.MutuallyAllyWith(ally - 1);
+      else LOG(WARNING) << "placement: players[" << luaId << "].allies: " << Shown(a.second) << " isn't a player ("
+                        << PlayerRange() << "); skipped";
+    }
 
     luaPlayers[luaId] = LuaPlayer{ luaId - 1 };  // register the player handle for mission.lua
   }
@@ -284,7 +316,13 @@ void ApplyUnits(sol::table& luaUnits) {
       LOG(WARNING) << "placement: unknown unit type '" << typeName << "' (skipped)";
       continue;
     }
-    const int owner = Field<int>(u, "player", 1) - 1;
+    const int player = Field<int>(u, "player", 1);
+    if (!ValidPlayerNum(player - 1)) {
+      LOG(WARNING) << "placement: a " << typeName << "'s player " << Shown(u.get<sol::object>("player"))
+                   << " isn't a player (" << PlayerRange() << "); skipped";
+      continue;
+    }
+    const int owner = player - 1;
     sol::optional<sol::table> at = u["at"];
     const Location loc = at ? LocFromTable(*at) : Location();
 

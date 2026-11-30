@@ -182,8 +182,6 @@ int PlayerNumFrom(const sol::object& o) {
   return -1;
 }
 
-bool ValidPlayerNum(int num);
-
 // PlayerNumFrom for a call that indexes the game's player table with it: -1, and a warning naming `fn`, unless it
 // is a player (1-7, or a Player).
 int PlayerArg(const sol::object& o, const char* fn) {
@@ -1086,8 +1084,6 @@ void ReportBadTech(const char* fn, int techId) {
                    kDefaultMsgSound, Tethys::AllPlayers);
 }
 
-bool ValidPlayerNum(int num);  // below
-
 // player:techs() -> the ids of the topics the player has, in the tech tree's order (sorted by id): what a campaign
 // mission carries over for the next to give back with mark_research.
 sol::table Player_Techs(int num, sol::this_state ts) {
@@ -1151,9 +1147,6 @@ const char* MoraleLevelName(int level) {
 // ---- read-only queries for computer-player scripts (costs, balances, research, survey, what was ordered) ----
 // Each reads the game's own state and changes nothing, so they are safe in a multiplayer game: every machine reads
 // the same values.
-
-// A 0-based player number in range for the game's per-player arrays.
-bool ValidPlayerNum(int num) { return (num >= 0) && (num < static_cast<int>(Tethys::MaxPlayers)); }
 
 // player:cost(type [, weapon]) -> { common=, rare= }: what `type` costs this player's colony (the type's stats for
 // the player, as research left them), plus a turret weapon's for a vehicle or Guard Post (an unknown or missing
@@ -1275,6 +1268,8 @@ sol::object Unit_Target(const Unit& u, sol::this_state ts) {
 }
 
 }  // namespace
+
+bool ValidPlayerNum(int num) { return (num >= 0) && (num < static_cast<int>(Tethys::MaxPlayers)); }
 
 // Issue ONE queued order's game command, shielded with SEH. Commanding a unit OP2 hasn't finished
 // registering can fault deep inside CmdMove/CmdAttack (reads 0xffffffff) - IsLive() flips true before

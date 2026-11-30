@@ -31,6 +31,9 @@ struct LuaPlayer {
   int num = 0;  // OP2 0-based player number
 };
 
+// A 0-based player number in range for the game's per-player arrays (0 to Tethys::MaxPlayers - 1).
+bool ValidPlayerNum(int num);
+
 // The Lua handle for regions["name"] - a tile rectangle (a point is just x1==x2, y1==y2).
 // Methods (bound in Bindings): :units(player?), :contains(unit), .center
 struct Region {
