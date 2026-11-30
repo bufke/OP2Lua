@@ -1004,11 +1004,12 @@ sol::object Game_FindBuildSite(const std::string& typeName, sol::object from, so
   const int minX = pad, maxX = pad + GameMap::GetWidth() - 1;
   const int minY = 0,   maxY = GameMap::GetHeight() - 1;
   for (int r = 0; r <= maxR; ++r) {
+    // The ring at distance r, row by row from the top, each row left to right: the top and bottom rows whole, the
+    // rows between only their two ends.
     for (int dy = -r; dy <= r; ++dy) {
-      const int ay = (dy < 0) ? -dy : dy;
-      for (int dx = -r; dx <= r; ++dx) {
-        const int ax = (dx < 0) ? -dx : dx;
-        if (std::max(ax, ay) != r) continue;          // only the ring shell at distance r
+      const bool edgeRow = (dy == -r) || (dy == r);
+      const int step = (edgeRow || (r == 0)) ? 1 : 2 * r;
+      for (int dx = -r; dx <= r; dx += step) {
         const Location center(origin.x + dx, origin.y + dy);
         // Validate the TOTAL footprint (building + 1-tile build clearance) so structures aren't jammed
         // together; OP2 requires that border clear. includeBorder=true gives the total rect.
