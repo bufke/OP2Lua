@@ -445,7 +445,7 @@ Unit Game_CreateBeacon(sol::table opts) {
 // game.create_beacon goes through TethysAPI's Game::CreateMine, which turns a variant name into the internal number
 // by the bar count (MineManager::GetVariantNum) and pre-rolls a random yield (GetRand(10)) when the yield is random
 // and the variant isn't; neither is here. A value with no name passes too, e.g. q02.dll's variant 3 (Renegades), which
-// the game keeps as given and draws nothing for, where "Random" (-1) draws Rand(3).
+// the game's setter ignores (it stores only 0-2, 0x4056FE) and draws nothing for, where "Random" (-1) draws Rand(3).
 // type: "MiningBeacon" (default), "MagmaVent" or "Fumarole". ore: 0 common, 1 rare, -1 random (default). yield: the
 // game's bar number, 0 = three bars, 1 = two, 2 = one, -1 random (default). variant: the internal variant number,
 // -1 random (default). The beacon made is returned, as create_beacon does; an empty Unit if the game made none.
