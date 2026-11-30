@@ -299,7 +299,12 @@ bool LuaHost::LoadChunk(const std::string& path, const std::string& name, std::s
   if (!in) { err = "cannot open " + path; return false; }
   const std::string source((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
   lua_State* L = lua_.lua_state();
-  const std::string chunkName = "@" + path;   // as Lua names a file it loads itself
+  // Named by the file alone ("@cMission.lua"), as Lua names a file it loads itself but without the folder: the name
+  // is in the script's error messages and its functions' prototypes, and the install folder differs between
+  // machines, so with it the script's allocations (and where a memory limit or the garbage collector's steps fall)
+  // would too. A multiplayer game's machines must run the script alike.
+  const size_t slash = path.find_last_of("\\/");
+  const std::string chunkName = "@" + ((slash == std::string::npos) ? path : path.substr(slash + 1));
   if (luaL_loadbufferx(L, source.data(), source.size(), chunkName.c_str(), "t") != LUA_OK) {
     err = lua_tostring(L, -1);
     lua_pop(L, 1);
