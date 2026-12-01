@@ -29,8 +29,9 @@ class LuaHost {
   // It keeps a runaway script from taking the game's address space (a 32-bit process). A script that keeps what it
   // allocated (a global table that only grows) leaves the state full: from then on its calls, the scheduler's
   // included, fail with that error, so the script in effect stops while the game goes on (Mission.cpp's LogCbError
-  // logs those errors once per 1000 ticks).
-  static constexpr size_t kMemoryLimit = 64u << 20;
+  // logs those errors once per 1000 ticks). 128 MB is over 4x the most a LuaBot colony was measured to use (25 MB on a
+  // 512x512 map; 12 MB on the stock maps).
+  static constexpr size_t kMemoryLimit = 128u << 20;
   // The allocator's count for a state (lua_newstate's userdata), made with it and kept until it is closed.
   struct Memory { size_t used = 0; bool warned = false; };
 
